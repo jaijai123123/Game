@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Card Match · ระบบต่อมไร้ท่อ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    padding: 24px 16px 40px;
+    color: #e0e7ff;
+  }
+  header { text-align: center; margin-bottom: 24px; }
+  .eyebrow {
+    font-size: 11px; letter-spacing: 4px; color: #818cf8;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  h1 { font-size: 28px; font-weight: 800; color: #e0e7ff; letter-spacing: -0.5px; }
+  .subtitle { margin-top: 6px; color: #6366f1; font-size: 13px; }
+
+  .stats {
+    display: flex; justify-content: center; flex-wrap: wrap;
+    gap: 12px; margin-bottom: 20px;
+  }
+  .stat-box {
+    background: rgba(99,102,241,0.15);
+    border: 1px solid rgba(99,102,241,0.3);
+    border-radius: 12px; padding: 10px 20px; text-align: center;
+    backdrop-filter: blur(4px);
+  }
+  .stat-val { font-size: 20px; font-weight: 700; color: #c7d2fe; }
+  .stat-label { font-size: 11px; color: #818cf8; margin-top: 2px; }
+  #btn-reset {
+    background: rgba(99,102,241,0.2);
+    border: 1px solid rgba(99,102,241,0.4);
+    border-radius: 12px; padding: 10px 18px;
+    color: #a5b4fc; cursor: pointer;
+    font-size: 13px; font-weight: 600;
+    transition: background 0.2s;
+  }
+  #btn-reset:hover { background: rgba(99,102,241,0.4); }
+
+  .legend {
+    display: flex; justify-content: center; gap: 16px;
+    margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: #94a3b8;
+  }
+  .legend-dot {
+    width: 14px; height: 14px; border-radius: 4px; display: inline-block;
+  }
+
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .card {
+    background: rgba(15,23,42,0.8);
+    border: 1px solid rgba(100,116,139,0.3);
+    border-radius: 12px; padding: 14px 12px;
+    min-height: 90px;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-align: center;
+    backdrop-filter: blur(4px);
+    user-select: none;
+  }
+  .card:hover:not(.flipped):not(.matched):not(.locked-hover) {
+    background: rgba(99,102,241,0.2);
+    border-color: rgba(99,102,241,0.5);
+    transform: translateY(-2px);
+  }
+  .card .card-back { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .card .card-back .icon { font-size: 24px; }
+  .card .card-back .hint { font-size: 11px; color: #475569; letter-spacing: 1px; }
+  .card .card-front { display: none; flex-direction: column; align-items: center; gap: 6px; }
+  .card .card-front .tag {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    font-weight: 600;
+  }
+  .card .card-front .text { font-size: 13px; font-weight: 600; line-height: 1.4; color: #e0e7ff; }
+  .card .card-front .check { font-size: 16px; display: none; }
+
+  /* Flipped */
+  .card.flipped .card-back { display: none; }
+  .card.flipped .card-front { display: flex; }
+
+  /* Term type */
+  .card.flipped.type-term {
+    background: rgba(49,46,129,0.85);
+    border-color: #6366f1;
+  }
+  .card.flipped.type-term .tag { color: #818cf8; }
+
+  /* Def type */
+  .card.flipped.type-def {
+    background: rgba(30,58,95,0.85);
+    border-color: #3b82f6;
+  }
+  .card.flipped.type-def .tag { color: #60a5fa; }
+
+  /* Matched */
+  .card.matched {
+    background: rgba(20,83,45,0.7) !important;
+    border-color: #16a34a !important;
+    cursor: default;
+    box-shadow: 0 0 12px rgba(22,163,74,0.3);
+    transform: scale(1.01);
+  }
+  .card.matched .card-front .text { color: #86efac; }
+  .card.matched .card-front .check { display: block; }
+
+  /* Wrong */
+  .card.wrong {
+    background: rgba(127,29,29,0.7) !important;
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 12px rgba(220,38,38,0.3);
+    transform: scale(0.97);
+  }
+  .card.wrong .card-front .text { color: #fca5a5; }
+
+  /* Win overlay */
+  #overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    align-items: center; justify-content: center;
+    z-index: 100; backdrop-filter: blur(6px);
+  }
+  #overlay.show { display: flex; }
+  .win-box {
+    background: linear-gradient(135deg, #1e1b4b, #0f172a);
+    border: 1px solid #6366f1;
+    border-radius: 24px; padding: 40px 50px;
+    text-align: center; max-width: 360px;
+    box-shadow: 0 0 60px rgba(99,102,241,0.4);
+  }
+  .win-box .trophy { font-size: 56px; }
+  .win-box h2 { color: #e0e7ff; font-size: 26px; margin: 12px 0 6px; font-weight: 800; }
+  .win-box p { color: #818cf8; font-size: 14px; margin-bottom: 20px; }
+  .win-stats { display: flex; justify-content: center; gap: 24px; margin-bottom: 24px; }
+  .win-stats .ws-val { font-size: 22px; font-weight: 700; color: #c7d2fe; }
+  .win-stats .ws-label { font-size: 11px; color: #6366f1; }
+  #btn-win-reset {
+    background: linear-gradient(90deg,#6366f1,#818cf8);
+    border: none; border-radius: 12px; padding: 12px 32px;
+    color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 20px rgba(99,102,241,0.4);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">ชีววิทยา · ระบบต่อมไร้ท่อ</div>
+  <h1>Card Match</h1>
+  <p class="subtitle">จับคู่คำศัพท์ ↔ ความหมาย ให้ครบ 20 คู่</p>
+</header>
+
+<div class="stats">
+  <div class="stat-box">
+    <div class="stat-val" id="stat-pairs">0/20</div>
+    <div class="stat-label">คู่ที่จับได้</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="stat-moves">0</div>
+    <div class="stat-label">จำนวนครั้ง</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="stat-time">00:00</div>
+    <div class="stat-label">เวลา</div>
+  </div>
+  <button id="btn-reset">🔄 เริ่มใหม่</button>
+</div>
+
+<div class="legend">
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#312e81;border:1px solid #4338ca"></span> คำศัพท์
+  </div>
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#1e3a5f;border:1px solid #1d4ed8"></span> ความหมาย
+  </div>
+  <div class="legend-item">
+    <span class="legend-dot" style="background:#14532d;border:1px solid #16a34a"></span> จับคู่ถูก
+  </div>
+</div>
+
+<div id="grid"></div>
+
+<div id="overlay">
+  <div class="win-box">
+    <div class="trophy">🎉</div>
+    <h2>ยอดเยี่ยม!</h2>
+    <p>จับคู่ครบทั้ง 20 คู่แล้ว</p>
+    <div class="win-stats">
+      <div>
+        <div class="ws-val" id="win-moves">0</div>
+        <div class="ws-label">ครั้ง</div>
+      </div>
+      <div>
+        <div class="ws-val" id="win-time">00:00</div>
+        <div class="ws-label">เวลา</div>
+      </div>
+    </div>
+    <button id="btn-win-reset">เล่นอีกครั้ง</button>
+  </div>
+</div>
+
+<script>
+const PAIRS = [
+  { id:1,  term:"ไฮโปทาลามัส",                    def:"ควบคุมต่อมใต้สมอง ผ่านฮอร์โมนกระตุ้น/ยับยั้ง" },
+  { id:2,  term:"ต่อมใต้สมองส่วนหน้า",             def:"หลั่ง GH, TSH, ACTH, FSH, LH, Prolactin" },
+  { id:3,  term:"ต่อมใต้สมองส่วนหลัง",             def:"หลั่ง ADH และ Oxytocin" },
+  { id:4,  term:"ADH (วาโซเพรสซิน)",               def:"กระตุ้นไตดูดน้ำกลับ ลดปริมาณปัสสาวะ" },
+  { id:5,  term:"Oxytocin",                         def:"กระตุ้นการหดตัวของมดลูกและการหลั่งน้ำนม" },
+  { id:6,  term:"ต่อมไทรอยด์",                     def:"หลั่ง T3, T4 ควบคุมการเผาผลาญพลังงาน" },
+  { id:7,  term:"Thyroxine (T4)",                   def:"เพิ่มอัตราการเผาผลาญ กระตุ้นการเจริญเติบโต" },
+  { id:8,  term:"Calcitonin",                       def:"ลดแคลเซียมในเลือด กระตุ้นการเก็บแคลเซียมในกระดูก" },
+  { id:9,  term:"ต่อมพาราไทรอยด์",                 def:"หลั่ง PTH ควบคุมระดับแคลเซียมในเลือด" },
+  { id:10, term:"PTH (Parathyroid Hormone)",        def:"เพิ่มแคลเซียมในเลือด กระตุ้นสลายกระดูก" },
+  { id:11, term:"ต่อมหมวกไตชั้นนอก (Cortex)",      def:"หลั่ง Cortisol, Aldosterone, Androgen" },
+  { id:12, term:"Cortisol",                         def:"ฮอร์โมนเครียด เพิ่มน้ำตาลในเลือด กดภูมิคุ้มกัน" },
+  { id:13, term:"Aldosterone",                      def:"กระตุ้นไตดูดโซเดียมกลับ ควบคุมความดันโลหิต" },
+  { id:14, term:"ต่อมหมวกไตชั้นใน (Medulla)",      def:"หลั่ง Adrenaline และ Noradrenaline" },
+  { id:15, term:"Adrenaline (Epinephrine)",         def:"ฮอร์โมน Fight or Flight เพิ่มอัตราการเต้นหัวใจ" },
+  { id:16, term:"ตับอ่อน (Islets of Langerhans)",  def:"หลั่ง Insulin และ Glucagon ควบคุมน้ำตาล" },
+  { id:17, term:"Insulin",                          def:"ลดน้ำตาลในเลือด กระตุ้นเซลล์ดูดซึมกลูโคส" },
+  { id:18, term:"Glucagon",                         def:"เพิ่มน้ำตาลในเลือด กระตุ้นตับสลาย Glycogen" },
+  { id:19, term:"ต่อมไพเนียล",                     def:"หลั่ง Melatonin ควบคุมวงจรการนอนหลับ" },
+  { id:20, term:"Testosterone",                     def:"ฮอร์โมนเพศชาย กระตุ้นลักษณะเพศชายและสร้างกล้ามเนื้อ" },
+];
+
+let cards = [], flipped = [], matchedSet = new Set();
+let moves = 0, locked = false, startTime = null, timerInterval = null, elapsed = 0;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function fmt(s) {
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+
+function buildCards() {
+  const raw = [];
+  PAIRS.forEach(p => {
+    raw.push({ uid:`t-${p.id}`, pairId:p.id, type:'term', text:p.term });
+    raw.push({ uid:`d-${p.id}`, pairId:p.id, type:'def',  text:p.def  });
+  });
+  return shuffle(raw);
+}
+
+function startTimer() {
+  if (startTime) return;
+  startTime = Date.now();
+  timerInterval = setInterval(() => {
+    elapsed = Math.floor((Date.now() - startTime) / 1000);
+    document.getElementById('stat-time').textContent = fmt(elapsed);
+  }, 500);
+}
+
+function stopTimer() { clearInterval(timerInterval); }
+
+function updateStats() {
+  document.getElementById('stat-pairs').textContent = `${matchedSet.size/2}/20`;
+  document.getElementById('stat-moves').textContent = moves;
+}
+
+function getEl(uid) { return document.querySelector(`[data-uid="${uid}"]`); }
+
+function init() {
+  cards = buildCards();
+  flipped = []; matchedSet = new Set();
+  moves = 0; locked = false; startTime = null; elapsed = 0;
+  stopTimer();
+  document.getElementById('stat-time').textContent = '00:00';
+  document.getElementById('overlay').classList.remove('show');
+  updateStats();
+  render();
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  cards.forEach(card => {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.dataset.uid = card.uid;
+    el.innerHTML = `
+      <div class="card-back">
+        <span class="icon">🧬</span>
+        <span class="hint">คลิกเพื่อเปิด</span>
+      </div>
+      <div class="card-front">
+        <span class="tag">${card.type === 'term' ? 'คำศัพท์' : 'ความหมาย'}</span>
+        <span class="text">${card.text}</span>
+        <span class="check">✓</span>
+      </div>`;
+    el.addEventListener('click', () => handleClick(card));
+    grid.appendChild(el);
+  });
+}
+
+function handleClick(card) {
+  if (locked || matchedSet.has(card.uid) || flipped.includes(card.uid)) return;
+  startTimer();
+
+  const el = getEl(card.uid);
+  el.classList.add('flipped', `type-${card.type}`);
+  flipped.push(card.uid);
+
+  if (flipped.length === 2) {
+    locked = true;
+    moves++;
+    updateStats();
+    const [aUid, bUid] = flipped;
+    const a = cards.find(c => c.uid === aUid);
+    const b = cards.find(c => c.uid === bUid);
+
+    if (a.pairId === b.pairId && a.type !== b.type) {
+      setTimeout(() => {
+        [aUid, bUid].forEach(uid => {
+          matchedSet.add(uid);
+          const e = getEl(uid);
+          e.classList.remove('wrong');
+          e.classList.add('matched');
+        });
+        flipped = []; locked = false;
+        updateStats();
+        if (matchedSet.size === cards.length) {
+          stopTimer();
+          setTimeout(showWin, 400);
+        }
+      }, 600);
+    } else {
+      [aUid, bUid].forEach(uid => getEl(uid).classList.add('wrong'));
+      setTimeout(() => {
+        [aUid, bUid].forEach(uid => {
+          const e = getEl(uid);
+          e.classList.remove('flipped','wrong','type-term','type-def');
+        });
+        flipped = []; locked = false;
+      }, 900);
+    }
+  }
+}
+
+function showWin() {
+  document.getElementById('win-moves').textContent = moves;
+  document.getElementById('win-time').textContent = fmt(elapsed);
+  document.getElementById('overlay').classList.add('show');
+}
+
+document.getElementById('btn-reset').addEventListener('click', init);
+document.getElementById('btn-win-reset').addEventListener('click', init);
+
+init();
+</script>
+</body>
+</html>
