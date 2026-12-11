@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>EZ ลายมือ v2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Mali&family=Prompt:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1c2030;--mut:#6b7185;--line:#e2e5ef;--ac:#4f46e5;--acx:#fff;--bad:#e5484d}
+@media(prefers-color-scheme:dark){:root{--bg:#12141c;--card:#1b1e29;--ink:#eceff7;--mut:#9aa1b8;--line:#2c3040;--ac:#8b86ff;--acx:#12141c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Prompt,system-ui,sans-serif}
+[hidden]{display:none!important}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+nav{display:flex;gap:4px;flex:1}nav button{border:0;background:none;color:var(--mut);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}nav button.on{background:var(--ac);color:var(--acx)}
+main{max-width:1180px;margin:0 auto;padding:16px}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.two{display:grid;grid-template-columns:340px 1fr;gap:16px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+h2{margin:0 0 10px;font-size:16px}.mut{color:var(--mut);font-size:13px}
+label{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:10px}label b{color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ac)}
+select,textarea,input[type=text]{width:100%;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}textarea{min-height:120px;resize:vertical}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}.btn.p{background:var(--ac);color:var(--acx);border-color:var(--ac)}.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px;margin-top:12px}
+.g{border:1px solid var(--line);border-radius:14px;padding:8px;background:var(--card)}.g.bad{border-color:var(--bad)}
+.gh{display:flex;justify-content:space-between;align-items:center;font-size:13px}.g canvas{display:block;border-radius:8px;background:var(--bg);margin-top:6px;touch-action:none}
+.rs{border:0;background:none;color:var(--mut);cursor:pointer;font-size:16px}.st{font-size:11px;min-height:16px;color:var(--mut)}.bad .st{color:var(--bad)}
+#paper{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;display:block}
+#gate{position:fixed;inset:0;background:rgba(10,12,20,.7);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}#gate .card{width:100%;max-width:420px}
+</style>
+</head>
+<body>
+<div id="gate"><div class="card">
+<h2>เชื่อมต่อ AI ด้วย API key</h2>
+<div class="mut">ใช้ให้ AI ตรวจลายมือ จัดตำแหน่ง และอ่านไฟล์ key เก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</div>
+<label>ผู้ให้บริการ</label><select id="gp"><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option><option value="claude">Anthropic Claude</option></select>
+<label>API key</label><input type="text" id="gk" autocomplete="off" placeholder="วาง API key ที่นี่">
+<div class="row"><button class="btn p" id="go">ตรวจสอบและเข้าใช้งาน</button><button class="btn" id="sk">เข้าโดยไม่ตรวจสอบ</button></div>
+<div class="mut" id="gm" style="margin-top:8px;min-height:20px"></div>
+</div></div>
+
+<header><b>EZ ลายมือ</b>
+<nav><button data-t="tr" class="on">คัดลายมือ</button><button data-t="wr">เขียน</button></nav>
+<button class="btn" id="chg">API key</button></header>
+<main>
+<section id="tr" class="on"><div class="card">
+<h2>คัดตัวอักษรของคุณ (ตัวละ 1 ครั้ง)</h2>
+<div class="mut">เขียนตามเส้นไกด์ ยกปากกาค้างไว้ราว 1 วินาทีระบบบันทึกให้เอง ตัวที่หลายเส้นให้ลากต่อเนื่อง จากนั้นกดให้ AI ตรวจ AI จะเช็กว่าอ่านถูกตัวไหม สวยไหม ตำแหน่งตรงเส้นไหม แล้วปรับให้อัตโนมัติ</div>
+<div class="row" id="cats"></div>
+<div class="row"><button class="btn p" id="chk">ปรับอัตโนมัติ + AI ตรวจ</button><button class="btn" id="und">ยกเลิกการปรับ</button><span class="mut" id="tm"></span><span class="mut" id="pg" style="margin-left:8px"></span></div>
+<div id="grid"></div>
+</div></section>
+
+<section id="wr"><div class="two">
+<div style="display:grid;gap:16px;align-content:start">
+<div class="card"><h2>ข้อความ</h2>
+<textarea id="tx">สวัสดีครับ นี่คือตัวอย่างลายมือ
+ลองพิมพ์ข้อความของคุณที่นี่ได้เลย</textarea>
+<h2 style="margin-top:14px">ให้ AI เขียนให้</h2>
+<input type="file" id="fi" accept=".pdf,.txt,.md,.csv,image/*"><div class="mut" id="fn">รองรับ PDF (แม้เป็นรูป) รูปภาพ และไฟล์ข้อความ</div><img id="pvi" alt="" hidden style="max-width:100%;max-height:220px;border-radius:8px;margin-top:8px;border:1px solid var(--line)">
+<div class="row" id="prw" hidden><span class="mut">หน้าที่ใช้</span><input type="text" id="pr" style="width:110px" placeholder="เช่น 25-27"></div>
+<label>สั่ง AI</label><textarea id="in" style="min-height:60px" placeholder="เช่น ทำแบบฝึกหัดทุกข้อพร้อมตอบ / สรุปเป็นโน้ต"></textarea>
+<div class="row"><button class="btn p" id="aw">ให้ AI เขียนข้อความ</button><button class="btn" id="st">หยุด</button></div>
+<div class="mut" id="wm" style="margin-top:6px;min-height:20px"></div></div>
+<div class="card"><h2>ปรับลายมือ</h2>
+<label>ขนาด <b id="v_fs"></b></label><input type="range" id="fs" min="16" max="40">
+<label>ระยะตัวอักษร <b id="v_sp"></b></label><input type="range" id="sp" min="-10" max="50">
+<label>ระยะคำ <b id="v_ws"></b></label><input type="range" id="ws" min="0" max="60">
+<label>ความสุ่มแบบธรรมชาติ <b id="v_jit"></b></label><input type="range" id="jit" min="0" max="100">
+<label>เอียง <b id="v_sl"></b></label><input type="range" id="sl" min="-20" max="20">
+<label>สีหมึก</label><input type="color" id="ink" style="width:100%;height:34px;border:0;background:none">
+<div class="row"><button class="btn p" id="bt">AI ตรวจความสวยและปรับอัตโนมัติ</button><button class="btn" id="rn">สุ่มใหม่</button><button class="btn" id="png">บันทึกเป็นรูป</button></div>
+<div class="mut" id="bm" style="margin-top:6px;min-height:20px"></div></div>
+</div>
+<div class="card" style="overflow:auto"><canvas id="paper"></canvas></div>
+</div></section>
+</main>
+
+<script>
+const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+let K=ld('ez_k',{p:'openai',k:''}),G=ld('ez_g',{}),S=Object.assign({fs:26,sp:14,ws:18,jit:45,sl:0,ink:'#1a2a6c'},ld('ez_s',{})),seed=7;
+if(!Object.keys(G).length){const o=ld('ll_g',{});for(const c in o)if(o[c]&&o[c].v&&o[c].v[0])G[c]={s:o[c].v[0].s,w:o[c].v[0].w}}
+const saveG=()=>sv('ez_g',G),saveS=()=>sv('ez_s',S);
+
+/* ---------- AI ---------- */
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result));f.readAsDataURL(b)});
+async function ai(prompt,imgs=[],signal){
+ const im=[];for(const b of imgs)im.push(await b64(b));const raw=u=>u.split(',')[1],mime=u=>u.slice(5,u.indexOf(';'));
+ let url,h={'Content-Type':'application/json'},body;
+ if(K.p==='openai'){url='https://api.openai.com/v1/chat/completions';h.Authorization='Bearer '+K.k;body={model:'gpt-4o-mini',temperature:.3,messages:[{role:'user',content:[{type:'text',text:prompt},...im.map(u=>({type:'image_url',image_url:{url:u}}))]}]}}
+ else if(K.p==='gemini'){url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key='+encodeURIComponent(K.k);body={contents:[{role:'user',parts:[{text:prompt},...im.map(u=>({inlineData:{mimeType:mime(u),data:raw(u)}}))]}],generationConfig:{temperature:.3}}}
+ else{url='https://api.anthropic.com/v1/messages';h['x-api-key']=K.k;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true';body={model:'claude-haiku-5-5',max_tokens:4096,messages:[{role:'user',content:[{type:'text',text:prompt},...im.map(u=>({type:'image',source:{type:'base64',media_type:mime(u),data:raw(u)}}))]}]}}
+ let r;try{r=await fetch(url,{method:'POST',headers:h,body:JSON.stringify(body),signal})}catch(e){if(e.name==='AbortError')throw e;throw new Error('เชื่อมต่อ API ไม่ได้ (ตรวจอินเทอร์เน็ต / เปิดผ่าน https)')}
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error((d.error&&(d.error.message||d.error.status))||'HTTP '+r.status);
+ const t=K.p==='openai'?d.choices?.[0]?.message?.content:K.p==='gemini'?d.candidates?.[0]?.content?.parts?.map(x=>x.text||'').join(''):d.content?.map(x=>x.text||'').join('');
+ if(!t)throw new Error('AI ตอบว่างเปล่า');return t.trim()}
+const pj=t=>{const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf(']'),t.lastIndexOf('}'));try{return JSON.parse(t.slice(a,b+1))}catch(e){return null}};
+
+/* ---------- ประตู API key ---------- */
+$('gp').value=K.p;$('gk').value=K.k;
+const openGate=()=>{$('gp').value=K.p;$('gk').value=K.k;$('gm').textContent='';$('gate').hidden=false};
+$('go').onclick=async()=>{const n={p:$('gp').value,k:$('gk').value.trim()};if(!n.k){$('gm').textContent='ใส่ API key ก่อน';return}
+ K=n;$('gm').textContent='กำลังตรวจสอบ…';try{await ai('ตอบสั้นๆ ว่า ok');sv('ez_k',K);$('gate').hidden=true}catch(e){$('gm').textContent='ใช้ไม่ได้: '+e.message}};
+$('sk').onclick=()=>{K={p:$('gp').value,k:$('gk').value.trim()};sv('ez_k',K);$('gate').hidden=true};
+$('chg').onclick=openGate;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));if(b.dataset.t==='wr')render();else grid()});
+
+/* ---------- คัดลายมือ ---------- */
+const CATS={'พยัญชนะไทย':'กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ','สระไทย':'ะัาำิีึืุูเแโใไๅ็ฤฦ','วรรณยุกต์':'่้๊๋์ํ','เลขไทย':'๐๑๒๓๔๕๖๗๘๙','A-Z':'ABCDEFGHIJKLMNOPQRSTUVWXYZ','a-z':'abcdefghijklmnopqrstuvwxyz','ตัวเลข & สัญลักษณ์':'•0123456789.,!?:;\'"()-_/@#&+=%*'};
+const COMB=/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/,W=96,H=120,PEN=3.2,GL=[.22,.42,.75,.92];let cat='พยัญชนะไทย';
+const guides=(x,w,h)=>{x.lineWidth=1;x.strokeStyle='rgba(128,128,128,.35)';GL.forEach((f,i)=>{x.setLineDash(i==2?[]:[3,3]);x.beginPath();x.moveTo(4,h*f);x.lineTo(w-4,h*f);x.stroke()});x.setLineDash([])};
+const strokes=(x,ss,w,h,lw)=>{x.lineWidth=lw;x.lineCap=x.lineJoin='round';ss.forEach(s=>{x.beginPath();s.forEach((p,i)=>i?x.lineTo(p[0]*w,p[1]*h):x.moveTo(p[0]*w,p[1]*h));if(s.length<2)x.lineTo(s[0][0]*w+.1,s[0][1]*h);x.stroke()})};
+const stTxt=g=>!g?'':!g.q?'✓ บันทึกแล้ว':(g.q.m&&g.q.n>2)?'✓ AI '+g.q.n+'/5'+(g.a&&(g.a.s!==1||g.a.dx||g.a.dy)?' · ปรับแล้ว':''):'⚠ '+(g.q.w||'ควรเขียนใหม่');
+function card(ch){
+ const el=E('div','g'),hd=E('div','gh'),st=E('span','st'),cv=E('canvas'),rs=E('button','rs','⟲');rs.title='เขียนใหม่';
+ hd.append(E('span','',ch),rs);el.append(hd,cv,st);cv.width=W*2;cv.height=H*2;cv.style.width=W+'px';cv.style.height=H+'px';
+ const x=cv.getContext('2d');let ss=G[ch]?G[ch].s:[],cur=null,tm=0;
+ const info=()=>{const g=G[ch];st.textContent=stTxt(g);el.classList.toggle('bad',!!(g&&g.q&&(!g.q.m||g.q.n<=2)))};
+ const paint=()=>{x.setTransform(2,0,0,2,0,0);x.clearRect(0,0,W,H);guides(x,W,H);
+  if(!ss.length){x.fillStyle='rgba(128,128,128,.22)';x.font=Math.round(H*.5)+'px Prompt,sans-serif';x.textAlign='center';x.fillText((COMB.test(ch)?'\u25CC':'')+ch,W/2,H*.75)}
+  x.strokeStyle=getComputedStyle(document.body).color;strokes(x,G[ch]&&G[ch].s2||ss,W,H,G[ch]?wv(ch)*W/100:PEN)};
+ const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/W,(e.clientY-r.top)/H]};
+ cv.onpointerdown=e=>{if(G[ch])return;e.preventDefault();cv.setPointerCapture(e.pointerId);clearTimeout(tm);cur=[pt(e)];ss.push(cur);paint()};
+ cv.onpointermove=e=>{if(cur){cur.push(pt(e));paint()}};
+ cv.onpointerup=cv.onpointercancel=()=>{cur=null;clearTimeout(tm);tm=setTimeout(()=>{if(!ss.length||G[ch])return;G[ch]={s:ss,w:PEN/W*100};saveG();info();prog()},1100)};
+ rs.onclick=()=>{clearTimeout(tm);delete G[ch];ss=[];saveG();info();paint();prog()};
+ info();paint();return el}
+function grid(){const cb=$('cats');cb.textContent='';
+ Object.keys(CATS).forEach(n=>{const b=E('button','btn'+(n===cat?' p':''),n);b.onclick=()=>{cat=n;grid()};cb.append(b)});
+ const g=$('grid');g.textContent='';[...CATS[cat]].forEach(c=>g.append(card(c)));prog()}
+function prog(){const a=Object.keys(G).length,t=[...CATS[cat]].filter(c=>G[c]).length;$('pg').textContent='หมวดนี้ '+t+'/'+[...CATS[cat]].length+' · ทั้งหมด '+a+' ตัว'}
+let busy=false;
+$('chk').onclick=async()=>{const cs=Object.keys(G);if(!cs.length){$('tm').textContent='ยังไม่มีตัวอักษรที่คัด';return}if(busy)return;busy=true;$('chk').disabled=true;const fx=autoFix();saveG();grid();$('tm').textContent=fx+(K.k?' · กำลังให้ AI ตรวจ…':'');
+ try{for(let i=0;i<(K.k?cs.length:0);i+=20){const b=cs.slice(i,i+20);$('tm').textContent='AI กำลังตรวจ '+Math.min(i+20,cs.length)+'/'+cs.length+'…';
+  const cw=150,ch=190,cols=5,cv=E('canvas');cv.width=cw*cols;cv.height=ch*Math.ceil(b.length/cols);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);
+  b.forEach((c,j)=>{x.save();x.translate(j%cols*cw,Math.floor(j/cols)*ch);x.strokeStyle='#999';x.lineWidth=1;x.strokeRect(0,0,cw,ch);guides(x,cw,ch);x.strokeStyle='#000';strokes(x,G[c].s,cw,ch,G[c].w*cw/100);x.fillStyle='#d00';x.font='16px Prompt,sans-serif';x.fillText('ป้าย '+c,6,16);x.restore()});
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.85));
+  const t=await ai('รูปนี้มีช่องลายมือตัวอักษร '+b.length+' ช่อง เรียงซ้ายไปขวา บนไปล่าง มุมซ้ายบนมีป้ายสีแดงบอกตัวที่ตั้งใจเขียน เส้นทึบคือเส้นบรรทัด เส้นประคือเส้นช่วย (พยัญชนะไทยส่วนตัวควรอยู่ระหว่างเส้นประกลางกับเส้นทึบ สระ/วรรณยุกต์ที่อยู่บนควรอยู่เหนือเส้นประกลาง ที่อยู่ล่างควรต่ำกว่าเส้นทึบ) ตรวจแต่ละช่องแล้วตอบ JSON array เท่านั้น เช่น [{"c":"ก","m":true,"n":4,"sc":1.0,"dx":0,"dy":0.05,"w":""}] โดย m=ลายเส้นอ่านได้ว่าเป็นตัวตามป้ายจริงไหม, n=ความสวยอ่านง่าย 1-5, sc=ตัวคูณขนาด 0.8-1.25 ให้ความสูงตัวอักษรใกล้เคียงกัน, dy=เลื่อนขึ้น/ลงเป็นสัดส่วนความสูงช่อง -0.15 ถึง 0.15 (บวกคือเลื่อนลง) ให้ตัวนั่งบนเส้นบรรทัดถูกที่, dx=เลื่อนซ้ายขวา -0.15 ถึง 0.15, w=ปัญหาสั้นๆ ถ้าไม่มีให้เว้นว่าง ตัวที่ตั้งใจ: '+b.join(' '),[blob]);
+  (pj(t)||[]).forEach(o=>{const g=G[o.c];if(!g)return;g.q={m:o.m!==false,n:cl(+o.n||3,1,5),w:String(o.w||'')};});saveG()}
+  const bad=Object.keys(G).filter(c=>G[c].q&&(!G[c].q.m||G[c].q.n<=2));$('tm').textContent=fx+(K.k?' · AI ตรวจแล้ว':'')+(bad.length?' · ควรเขียนใหม่ '+bad.length+' ตัว (กรอบสีแดง): '+bad.join(' '):' · ผ่านทุกตัว')}
+ catch(e){$('tm').textContent='ผิดพลาด: '+e.message}busy=false;$('chk').disabled=false;grid()};
+$('und').onclick=()=>{Object.values(G).forEach(g=>{delete g.a;delete g.q;delete g.s2;delete g.w2});saveG();grid();$('tm').textContent='ยกเลิกการปรับแล้ว'};
+
+/* ---------- เขียนลงกระดาษ ---------- */
+const wseg=new Intl.Segmenter('th',{granularity:'word'}),gseg=new Intl.Segmenter('th',{granularity:'grapheme'});
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const SS=c=>G[c].s2||G[c].s,wv=c=>G[c].w2||G[c].w,md=a=>{a=a.slice().sort((p,q)=>p-q);return a.length?a[a.length>>1]:0};
+const bb=c=>{let a=9,b=-9,t=9,d=-9;SS(c).forEach(s=>s.forEach(p=>{a=Math.min(a,p[0]);b=Math.max(b,p[0]);t=Math.min(t,p[1]);d=Math.max(d,p[1])}));return{a,b,t,d}};
+const UV=/[\u0E31\u0E34-\u0E37\u0E47\u0E4D]/,TN=/[\u0E48-\u0E4C\u0E4E]/;
+const GR=c=>{if(COMB.test(c))return UV.test(c)?'mu':TN.test(c)?'mt':'md';if('ฎฏฐญ'.includes(c))return'thd';if('ปฝฟฬ'.includes(c))return'tht';if(CATS['พยัญชนะไทย'].includes(c))return'th';if(CATS['สระไทย'].includes(c))return'sv';if(CATS['เลขไทย'].includes(c))return'td';if(/[A-Z0-9]/.test(c))return'cap';if(/[a-z]/.test(c))return'acemnorsuvwxz'.includes(c)?'lx':'gjpqy'.includes(c)?'ld':'la';return'sym'};
+function met(g){let a=1e9,b=-1e9,t=1e9,d=-1e9,sw=0,sd=0;g.s.forEach(s=>s.forEach((p,i)=>{const X=p[0]*W,Y=p[1]*H;a=Math.min(a,X);b=Math.max(b,X);t=Math.min(t,Y);d=Math.max(d,Y);if(i){const dx=X-s[i-1][0]*W,dy=Y-s[i-1][1]*H;if(Math.abs(dy)>Math.abs(dx)*1.8&&Math.abs(dy)>1.5){sw+=dx/dy*Math.abs(dy);sd+=Math.abs(dy)}}}));return{a,b,t,d,w:Math.max(b-a,3),h:Math.max(d-t,3),sl:sd>25?sw/sd:null}}
+const WB={th:.6,tht:.6,thd:.6,td:.6,cap:.4,lx:.5,la:.5,ld:.5,mu:.5,mt:.5,md:.5,sv:.2,sym:0};
+function autoFix(){
+ const cs=Object.keys(G);if(!cs.length)return 'ยังไม่มีตัวอักษรที่คัด';const M={},grp={};
+ cs.forEach(c=>{M[c]=met(G[c]);(grp[GR(c)]=grp[GR(c)]||[]).push(c)});
+ const ts=md(cs.filter(c=>M[c].sl!=null&&!COMB.test(c)).map(c=>M[c].sl)),tw=md(cs.map(c=>G[c].w)),st={};
+ for(const k in grp)st[k]={n:grp[k].length,h:md(grp[k].map(c=>M[c].h)),w:md(grp[k].map(c=>M[c].w))};
+ const BL=.75*H,topTh=st.th?BL-st.th.h:null,topLx=st.lx?BL-st.lx.h:null;let n=0;
+ cs.forEach(c=>{const g=G[c],m=M[c],k=GR(c),q=st[k],mk=k[0]==='m',topAl=k==='thd'||k==='ld',ok=q.n>=3;
+  const sy=ok&&k!=='sym'?cl(q.h/m.h,.75,1.35):1,sx=ok?1+(cl(q.w/m.w,.7,1.4)-1)*(WB[k]||0):1,sh=!mk&&m.sl!=null&&ts!=null?ts-m.sl:0;
+  const Yp=topAl?m.t:m.d,cx=(m.a+m.b)/2;let ty=0;if(!mk){if(topAl){const tt=k==='thd'?topTh:topLx;if(tt!=null)ty=tt-Yp}else ty=BL-Yp}
+  g.s2=g.s.map(s=>s.map(p=>{const X=p[0]*W,Y=p[1]*H,X1=X+sh*(Y-Yp);return[(cx+(X1-cx)*sx)/W,(Yp+(Y-Yp)*sy+ty)/H]}));g.w2=tw;n++});
+ return 'ปรับแล้ว '+n+' ตัว: ความสูง ความกว้าง ความหนา และความเอียงใกล้เคียงกัน (เอียงมาตรฐาน '+Math.round(Math.atan(ts||0)*180/Math.PI)+'°)'}
+let BTV=.42;
+function markPos(it){const m=it.m,tall='ปฝฟฬ'.includes(it.c),bw=m.b-m.a,gap=.035,out=[],hasUV=it.mk.some(c=>UV.test(c));let uvTop=null,uvCx=null;
+ it.mk.forEach(c=>{const mm=bb(c),cx=(mm.a+mm.b)/2,mh=mm.d-mm.t;
+  if(UV.test(c)){const tx=m.a+bw*(tall?.78:.55),ty=BTV-gap;out.push({c,ox:tx-cx,oy:ty-mm.d});uvTop=ty-mh;uvCx=tx}
+  else if(TN.test(c)){const tx=hasUV&&uvCx!=null?uvCx+bw*.08:m.a+bw*(tall?.85:.72),ty=hasUV&&uvTop!=null?uvTop-gap:BTV-gap;out.push({c,ox:tx-cx,oy:ty-mm.d})}
+  else{out.push({c,ox:m.a+bw*.5-cx,oy:Math.max(m.d,.75)+.03-mm.t})}});return out}
+function render(){
+ const cv=$('paper'),x=cv.getContext('2d'),fs=S.fs,gh=fs*1.45,gw=gh*.8,lh=Math.round(fs*1.9),Wd=760,PL=64,maxX=Wd-24,r=rng(seed),k=S.jit/100,sp=fs*S.sp/100*.5+fs*.1,spw=fs*.3+S.ws*fs/26*.35,sh0=Math.tan(S.sl*Math.PI/180),lines=[];let drift=0;
+ BTV=md([...CATS['พยัญชนะไทย']].filter(c=>G[c]&&!'ปฝฟฬฎฏฐญ'.includes(c)).map(c=>bb(c).t))||.42;
+ $('tx').value.split('\n').forEach(par=>{let line=[],xx=PL;
+  for(const w of wseg.segment(par)){
+   if(/^\s+$/.test(w.segment)){xx+=spw*w.segment.length;continue}
+   drift=(drift+(r()-.5)*fs*.05*k)*.9;const its=[];
+   for(const c of w.segment){if(COMB.test(c)&&its.length){its[its.length-1].mk.push(c);continue}
+    its.push({c,mk:[],p:{rot:(r()-.5)*.14*k,sx:1+(r()-.5)*.16*k,sy:1+(r()-.5)*.16*k,dy:(r()-.5)*.1*k,sh:(r()-.5)*.16*k,w:1+(r()-.5)*.3*k}})}
+   its.forEach(it=>{it.gm=!!G[it.c]&&it.mk.every(m=>G[m]);
+    if(it.gm){const m=bb(it.c);it.m=m;it.hw=(m.b-m.a)/2*it.p.sx;it.adv=it.hw*2*gw+sp}else{x.font=fs+'px Mali';it.adv=x.measureText(it.c+it.mk.join('')).width+sp*.5}});
+   const ww=its.reduce((s,i)=>s+i.adv,0);if(xx+ww>maxX&&line.length){lines.push(line);line=[];xx=PL}
+   line.push({its,x:xx,dy:(r()-.5)*fs*.12*k+drift});xx+=ww+spw*.5}
+  lines.push(line)});
+ const top=lh*.9,Ht=Math.max(top+lines.length*lh+lh*.5,lh*8);cv.width=Wd*2;cv.height=Math.round(Ht*2);x.setTransform(2,0,0,2,0,0);
+ x.fillStyle='#fffef8';x.fillRect(0,0,Wd,Ht);x.strokeStyle='#cfd8ea';x.lineWidth=1;for(let y=top+lh*.95;y<Ht;y+=lh){x.beginPath();x.moveTo(0,y);x.lineTo(Wd,y);x.stroke()}
+ x.strokeStyle='#f0a0a0';x.beginPath();x.moveTo(PL-12,0);x.lineTo(PL-12,Ht);x.stroke();
+ lines.forEach((ln,i)=>{const yb=top+(i+1)*lh-lh*.28,ang=(r()-.5)*.008*k*2;x.save();x.translate(PL,yb);x.rotate(ang);x.translate(-PL,-yb);
+  ln.forEach(wd=>{let x0=wd.x;wd.its.forEach(it=>{
+   if(it.gm){const m=it.m,p=it.p,mc=(m.a+m.b)/2,co=Math.cos(p.rot),si=Math.sin(p.rot),sh=p.sh-sh0;
+    [{c:it.c,ox:0,oy:0}].concat(markPos(it)).forEach(o=>{x.strokeStyle=S.ink;x.lineWidth=wv(o.c)/100*gw*p.w;x.lineCap=x.lineJoin='round';
+     SS(o.c).forEach(st=>{x.beginPath();st.forEach((q,j)=>{let u=(q[0]+o.ox-mc)*p.sx,v=(q[1]+o.oy-.75)*p.sy;u+=v*sh;const rx=u*co-v*si,ry=u*si+v*co,X=x0+(rx+it.hw)*gw,Y=yb+wd.dy+(ry+p.dy)*gh;j?x.lineTo(X,Y):x.moveTo(X,Y)});if(st.length<2)x.lineTo(x0+it.hw*gw+.1,yb+wd.dy);x.stroke()})})}
+   else{x.font=fs+'px Mali';x.fillStyle=S.ink;x.fillText(it.c+it.mk.join(''),x0,yb+wd.dy)}
+   x0+=it.adv})});x.restore()});
+}
+const SL=['fs','sp','ws','jit','sl'];
+function sync(){SL.forEach(k=>{$(k).value=S[k];$('v_'+k).textContent=S[k]+(k==='fs'?'px':k==='sl'?'°':'%')});$('ink').value=S.ink}
+SL.forEach(k=>$(k).oninput=function(){S[k]=+this.value;saveS();sync();render()});
+$('ink').oninput=function(){S.ink=this.value;saveS();render()};$('tx').oninput=render;
+$('rn').onclick=()=>{seed=Math.floor(Math.random()*1e9);render()};
+$('png').onclick=()=>$('paper').toBlob(b=>{const a=E('a');a.href=URL.createObjectURL(b);a.download='handwriting.png';a.click()});
+$('bt').onclick=async()=>{if($('bt').disabled)return;$('bt').disabled=true;const lim={sp:[-10,50],ws:[0,60],jit:[0,100],fs:[16,40],sl:[-20,20]};
+ try{for(let rd=1;rd<=2;rd++){render();$('bm').textContent='AI กำลังดูภาพ รอบที่ '+rd+'/2…';
+  const cv=$('paper'),t=E('canvas');t.width=cv.width;t.height=Math.min(cv.height,1800);t.getContext('2d').drawImage(cv,0,0);const blob=await new Promise(r=>t.toBlob(r,'image/jpeg',.85));
+  const o=pj(await ai('นี่คือภาพข้อความที่คอมพิวเตอร์เรนเดอร์เป็นลายมือบนกระดาษมีเส้น ช่วยประเมินว่าดูสวย เป็นธรรมชาติ อ่านง่ายไหม ดูความสม่ำเสมอของขนาดตัวอักษร ระยะห่างตัวอักษรและคำ ตำแหน่งตัวอักษรเทียบเส้นบรรทัด สระและวรรณยุกต์อยู่ถูกตำแหน่งไหม และตัวหนังสือตรงกับข้อความที่ควรเขียนไหม ข้อความที่ควรเขียน: «'+$('tx').value.slice(0,300)+'» ตอบ JSON เท่านั้น: {"score":1-10,"issues":["ปัญหาสั้นๆ"],"fix":{"sp":-10..10 (เปลี่ยนระยะตัวอักษร %),"ws":-10..10 (ระยะคำ %),"jit":-20..20 (ความสุ่ม บวก=ไม่เป็นระเบียบขึ้น),"fs":-3..3 (px),"sl":-3..3 (องศา)}} ถ้าสวยแล้วให้ fix เป็น 0 ทั้งหมด',[blob]));
+  if(!o)throw new Error('อ่านคำตอบ AI ไม่ได้');const f=o.fix||{};let ch=0;SL.forEach(k=>{const d=cl(+f[k]||0,-10,10),n=cl(Math.round(S[k]+d),lim[k][0],lim[k][1]);if(n!==S[k]){S[k]=n;ch=1}});
+  saveS();sync();render();$('bm').textContent='คะแนน '+o.score+'/10 · '+(o.issues||[]).join(', ')+(ch?' · ปรับให้แล้ว':' · ไม่ต้องปรับเพิ่ม');if(!ch||+o.score>=8)break}}
+ catch(e){$('bm').textContent='ผิดพลาด: '+e.message}$('bt').disabled=false};
+
+/* ---------- AI อ่านไฟล์แล้วเขียน ---------- */
+let FT='',FI=[],pdf=null,ctl=null;
+const prange=(s,max)=>{const o={};s.split(/[,\s]+/).forEach(p=>{const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;const a=+m[1],b=m[2]?+m[2]:a;for(let i=Math.max(1,Math.min(a,b));i<=Math.min(max,Math.max(a,b));i++)o[i]=1});return Object.keys(o).map(Number).sort((x,y)=>x-y)};
+const pvShow=u=>{const i=$('pvi');i.src=u;i.hidden=false};
+$('fi').onchange=async e=>{const f=e.target.files[0];FT='';FI=[];pdf=null;$('prw').hidden=true;$('pvi').hidden=true;if(!f){$('fn').textContent='ยังไม่ได้เลือกไฟล์';return}
+ $('fn').textContent='เลือกแล้ว: '+f.name+' · กำลังเปิด…';
+ try{
+  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){
+   if(typeof pdfjsLib==='undefined')throw new Error('โหลดตัวอ่าน PDF ไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้า');
+   try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(_){}
+   const buf=new Uint8Array(await f.arrayBuffer()),d=await Promise.race([pdfjsLib.getDocument({data:buf}).promise,new Promise((_,j)=>setTimeout(()=>j(new Error('เปิด PDF นานเกินไป')),20000))]);
+   pdf=d;$('prw').hidden=false;$('pr').value='1-'+Math.min(d.numPages,4);
+   const pg=await d.getPage(1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:360/Math.max(v0.width,v0.height)}),c=E('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;pvShow(c.toDataURL('image/jpeg',.8));
+   $('fn').textContent='✓ '+f.name+' · '+d.numPages+' หน้า (เลือกหน้าที่ใช้ได้ไม่เกิน 6 หน้าต่อครั้ง)'}
+  else if(f.type.startsWith('image/')){FI=[f];pvShow(URL.createObjectURL(f));$('fn').textContent='✓ '+f.name}
+  else{FT=await f.text();$('fn').textContent='✓ '+f.name+' ('+FT.length+' ตัวอักษร)'}}
+ catch(er){$('fn').textContent='เปิดไฟล์ไม่ได้: '+er.message}};
+$('st').onclick=()=>ctl&&ctl.abort();
+$('aw').onclick=async()=>{if($('aw').disabled)return;const ins=$('in').value.trim();if(!ins&&!FT&&!FI.length&&!pdf){$('wm').textContent='ใส่คำสั่งหรือเลือกไฟล์ก่อน';return}
+ $('aw').disabled=true;ctl=new AbortController();
+ try{let imgs=FI.slice();if(pdf){const pgs=prange($('pr').value||'1',pdf.numPages).slice(0,6);for(const n of pgs){$('wm').textContent='กำลังเตรียมหน้า '+n+'…';const pg=await pdf.getPage(n),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1400/Math.max(v0.width,v0.height)}),c=E('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.8)))}}
+  $('wm').textContent='AI กำลังเขียน…';
+  const t=await ai((ins||'อ่านเอกสารแล้วทำแบบฝึกหัดทุกข้อพร้อมตอบ')+(FT?'\n\n--- เนื้อหาไฟล์ ---\n'+FT.slice(0,60000):'')+'\n\nตอบเฉพาะข้อความที่จะนำไปเขียนด้วยลายมือ ขึ้นบรรทัดใหม่ทุกข้อ ไม่ใช้ markdown ไม่ต้องมีคำอธิบายเพิ่ม ใช้ภาษาเดียวกับเอกสาร',imgs,ctl.signal);
+  $('tx').value=t;render();$('wm').textContent='เสร็จแล้ว แก้ข้อความหรือกดให้ AI ตรวจความสวยต่อได้'}
+ catch(e){$('wm').textContent=e.name==='AbortError'?'หยุดแล้ว':'ผิดพลาด: '+e.message}$('aw').disabled=false};
+
+sync();grid();render();
+</script>
+</body>
+</html>
